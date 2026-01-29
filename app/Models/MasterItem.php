@@ -8,6 +8,19 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class MasterItem extends Model
 {
+    protected $fillable = [
+        'kode','nama','harga_beli','laba','supplier','jenis'
+    ];
+
+    public function categories()
+    {
+        return $this->belongsToMany(
+            Category::class,
+            'category_master_item',
+            'master_item_id',
+            'category_id'
+        );
+    }
     use HasFactory;
     use SoftDeletes;
 }

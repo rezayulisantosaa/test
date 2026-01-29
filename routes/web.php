@@ -1,6 +1,9 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\CategoryController;
+use App\Exports\MasterItemsExport;
+use Maatwebsite\Excel\Facades\Excel;
 
 /*
 |--------------------------------------------------------------------------
@@ -12,12 +15,17 @@ use Illuminate\Support\Facades\Route;
 | contains the "web" middleware group. Now create something great!
 |
 */
-
+Route::get('/master-items/export/excel', function () {
+    return Excel::download(new MasterItemsExport, 'master-items.xlsx');
+});
 Route::get('/', function () {
     return view('welcome');
 });
-
+Route::get('/categories/{category}/pdf', [CategoryController::class, 'exportPdf'])
+    ->name('categories.pdf');
 Auth::routes();
+Route::resource('categories', CategoryController::class)
+    ->only(['index','create','store','show']);
 
 Route::get('/home', [App\Http\Controllers\HomeController::class, 'index'])->name('home');
 Route::get('/', [App\Http\Controllers\HomeController::class, 'index'])->name('home');

@@ -14,21 +14,30 @@ class MasterItemsController extends Controller
 
     public function search(Request $request)
     {
-        $kode = $request->kode;
-        $nama = $request->nama;
-        $hargamin = $request->hargamin;
-        $hargamax = $request->hargamax;
-
         $data_search = MasterItem::query();
 
-        if (!empty($kode)) $data_search = $data_search->where('kode', $kode);
-        if (!empty($nama)) $data_search = $data_search->where('nama', 'LIKE', '%' . $nama . '%');
-        if (!empty($hargamin)) $data_search = $data_search->where('harga_beli', '>=', $hargamin)->where('harga_beli', '<=', $hargamax);
+        if ($request->kode) {
+            $data_search->where('kode', $request->kode);
+        }
 
-        $data_search = $data_search->select('kode', 'nama', 'jenis', 'harga_beli', 'laba', 'supplier')->orderBy('id')->get();
+        if ($request->nama) {
+            $data_search->where('nama', 'LIKE', '%'.$request->nama.'%');
+        }
 
+        if ($request->hargamin) {
+            $data_search->where('harga_beli', '>=', $request->hargamin);
+        }
 
-        return json_encode([
+        if ($request->hargamax) {
+            $data_search->where('harga_beli', '<=', $request->hargamax);
+        }
+
+        $data_search = $data_search
+            ->select('kode','nama','jenis','harga_beli','laba','supplier')
+            ->orderBy('id')
+            ->get();
+
+        return response()->json([
             'status' => 200,
             'data' => $data_search
         ]);
@@ -36,32 +45,34 @@ class MasterItemsController extends Controller
 
     public function formView($method, $id = 0)
     {
-        if ($method == 'new') {
-            $item = [];
+        if ($method === 'new') {
+            $item = new MasterItem();
         } else {
-            $item = MasterItem::find($id);
+            $item = MasterItem::with('categories')->findOrFail($id);
         }
-        $data['item'] = $item;
-        $data['method'] = $method;
-        return view('master_items.form.index', $data);
+
+        return view('master_items.form.index', [
+            'item' => $item,
+            'method' => $method
+        ]);
     }
 
     public function singleView($kode)
     {
-        $data['data'] = MasterItem::where('kode', $kode)->first();
-        return view('master_items.single.index', $data);
+        $data = MasterItem::with('categories')
+            ->where('kode', $kode)
+            ->first();
+
+        return view('master_items.single.index', compact('data'));
     }
 
     public function formSubmit(Request $request, $method, $id = 0)
     {
-        if ($method == 'new') {
-            $data_item = new MasterItem;
-            $kode = MasterItem::count('id');
-            $kode = $kode + 1;
-            $kode = str_pad($kode, 5, '0', STR_PAD_LEFT);
-            sleep(3);
+        if ($method === 'new') {
+            $data_item = new MasterItem();
+            $kode = str_pad(MasterItem::count() + 1, 5, '0', STR_PAD_LEFT);
         } else {
-            $data_item = MasterItem::find($id);
+            $data_item = MasterItem::findOrFail($id);
             $kode = $data_item->kode;
         }
 
@@ -73,43 +84,17 @@ class MasterItemsController extends Controller
         $data_item->jenis = $request->jenis;
         $data_item->save();
 
+
+        if ($request->has('categories')) {
+            $data_item->categories()->sync($request->categories);
+        }
+
         return redirect('master-items');
     }
 
     public function delete($id)
     {
-        MasterItem::find($id)->delete();
+        MasterItem::findOrFail($id)->delete();
         return redirect('master-items');
-    }
-
-    public function updateRandomData()
-    {
-        $data = MasterItem::get();
-        foreach($data as $item)
-        {
-            $kode = $item->id;
-            $kode = str_pad($kode, 5, '0', STR_PAD_LEFT);
-
-            $item->harga_beli = rand(100,1000000);
-            $item->laba = rand(10,99);
-            $item->kode = $kode;
-            $item->supplier = $this->getRandomSupplier();
-            $item->jenis = $this->getRandomJenis();
-            $item->save();
-        }
-    }
-
-    private function getRandomSupplier()
-    {
-        $array = ['Tokopaedi','Bukulapuk','TokoBagas','E Commurz','Blublu'];
-        $random = rand(0,4);
-        return $array[$random];
-    }
-
-    private function getRandomJenis()
-    {
-        $array = ['Obat','Alkes','Matkes','Umum','ATK'];
-        $random = rand(0,4);
-        return $array[$random];
     }
 }
